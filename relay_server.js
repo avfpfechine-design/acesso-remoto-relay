@@ -1,6 +1,7 @@
 const WebSocket = require('ws');
 const crypto = require('crypto');
 const https = require('https');
+const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
@@ -8,18 +9,23 @@ const PORT = process.env.PORT || 8080;
 const CERT_PATH = path.join(__dirname, 'certs', 'cert.pem');
 const KEY_PATH = path.join(__dirname, 'certs', 'key.pem');
 
-if (!fs.existsSync(CERT_PATH) || !fs.existsSync(KEY_PATH)) {
-  console.error('Certificado não encontrado em server/certs/.');
-  console.error('Rode "npm run generate-cert" antes de iniciar o servidor.');
-  process.exit(1);
+const hasLocalCert = fs.existsSync(CERT_PATH) && fs.existsSync(KEY_PATH);
+
+let server;
+if (hasLocalCert) {
+  // Modo local: usa o certificado autoassinado gerado por "npm run generate-cert".
+  // O host/cliente conectam direto em wss://<ip-local>:8080.
+  server = https.createServer({
+    cert: fs.readFileSync(CERT_PATH),
+    key: fs.readFileSync(KEY_PATH),
+  });
+} else {
+  // Modo nuvem (ex: Render): a plataforma de hospedagem já cuida do HTTPS/WSS
+  // na frente (proxy reverso dela), então aqui dentro basta rodar HTTP puro.
+  server = http.createServer();
 }
 
-const httpsServer = https.createServer({
-  cert: fs.readFileSync(CERT_PATH),
-  key: fs.readFileSync(KEY_PATH),
-});
-
-const wss = new WebSocket.Server({ server: httpsServer });
+const wss = new WebSocket.Server({ server });
 
 // sessionId -> { host: ws, password: string, client: ws|null }
 const sessions = new Map();
@@ -135,6 +141,7 @@ wss.on('connection', (ws) => {
   });
 });
 
-httpsServer.listen(PORT, () => {
-  console.log(`Relay server (WSS/TLS) rodando na porta ${PORT}`);
+server.listen(PORT, () => {
+  const mode = hasLocalCert ? 'local, com TLS proprio (wss://)' : 'nuvem, HTTP puro (a plataforma faz o HTTPS/WSS)';
+  console.log(`Relay server rodando na porta ${PORT} — modo: ${mode}`);
 });
