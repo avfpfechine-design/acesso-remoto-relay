@@ -1,0 +1,16 @@
+{
+  "name": "relay-server",
+  "version": "1.0.0",
+  "description": "Servidor relay simples para ferramenta de acesso remoto",
+  "main": "relay_server.js",
+  "scripts": {
+    "start": "node relay_server.js",
+    "generate-cert": "node generate_cert.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "selfsigned": "^2.4.1"
+  }
+}
